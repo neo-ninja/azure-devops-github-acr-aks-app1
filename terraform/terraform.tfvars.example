@@ -1,0 +1,27 @@
+# Copy this file to terraform.tfvars and update the values
+
+resource_group_name = "rg-aks-demo"
+location            = "eastus"
+
+# ACR name must be globally unique and contain only alphanumeric characters
+acr_name = "aksdevopsacr"
+acr_sku  = "Basic"
+
+aks_cluster_name   = "aks-demo-cluster"
+aks_dns_prefix     = "aksdemo"
+kubernetes_version = "1.28"
+
+# Node pool configuration
+node_count  = 2
+node_vm_size = "Standard_B2s"
+
+# Auto scaling (optional)
+enable_auto_scaling = false
+min_node_count      = 1
+max_node_count      = 3
+
+tags = {
+  Environment = "Demo"
+  Project     = "AKS-DevOps"
+  ManagedBy   = "Terraform"
+}

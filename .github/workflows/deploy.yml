@@ -1,0 +1,63 @@
+name: Build and Deploy to AKS
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  ACR_NAME: aksninjenticacr
+  ACR_LOGIN_SERVER: aksninjenticacr.azurecr.io
+  IMAGE_REPO: app1/app1nginx
+  RESOURCE_GROUP: platform-non-prod-rg
+  CLUSTER_NAME: aks-platform-ninjentic-cluster
+  DEPLOYMENT_MANIFEST_PATH: 'kube-manifests/01-Deployment-and-LoadBalancer-Service.yml'
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Login to ACR
+        uses: azure/docker-login@v1
+        with:
+          login-server: ${{ env.ACR_LOGIN_SERVER }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      # Build & Push -------------------------------------
+      - name: Build and Push image to ACR
+        run: |
+          docker build -t $ACR_LOGIN_SERVER/$IMAGE_REPO:latest \
+                       -t $ACR_LOGIN_SERVER/$IMAGE_REPO:sha-${{ github.sha }} .
+          docker push $ACR_LOGIN_SERVER/$IMAGE_REPO:latest
+          docker push $ACR_LOGIN_SERVER/$IMAGE_REPO:sha-${{ github.sha }}
+
+      # Configure kubectl --------------------------------
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Get AKS credentials
+        run: |
+          az aks get-credentials \
+            --resource-group $RESOURCE_GROUP \
+            --name $CLUSTER_NAME \
+            --overwrite-existing
+
+      # Deploy to AKS -----------------------------------
+      - name: Deploy to AKS
+        uses: azure/k8s-deploy@v4
+        with:
+          manifests: |
+            ${{ env.DEPLOYMENT_MANIFEST_PATH }}
+          images: |
+            $ACR_LOGIN_SERVER/$IMAGE_REPO:sha-${{ github.sha }}
+          pull-images: false
